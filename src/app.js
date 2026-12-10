@@ -16,7 +16,6 @@ if (!sessionSecret || Buffer.byteLength(sessionSecret) < 32) {
 }
 
 app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
-// Serve the interactive mockup before session middleware so the static UI can load independently.
 app.use(express.static(path.resolve(__dirname, '..', 'public')));
 app.use(session({
   store: new PgSession({ pool: db, tableName: 'user_sessions', createTableIfMissing: true }),
