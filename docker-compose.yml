@@ -2,6 +2,10 @@ services:
   app:
     build: .
     env_file: .env
+    environment:
+      PHOTO_STORAGE_ROOT: /app-private/photos
+    volumes:
+      - private_photos:/app-private/photos
     depends_on:
       db:
         condition: service_healthy
@@ -37,3 +41,4 @@ volumes:
   postgres_data:
   caddy_data:
   caddy_config:
+  private_photos:
