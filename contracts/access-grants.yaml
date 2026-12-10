@@ -1,0 +1,91 @@
+openapi: 3.0.3
+info:
+  title: Ultimate Detailing Access Grants API
+  version: 1.0.0
+paths:
+  /api/admin/access/grants:
+    get:
+      summary: List active access grants
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Active grants
+        '401':
+          description: Authentication required
+        '403':
+          description: OWNER or ADMIN role required
+    post:
+      summary: Create or restore an access grant
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccessGrant'
+      responses:
+        '201':
+          description: Grant created
+        '400':
+          description: Invalid grant
+        '404':
+          description: Tommy user not found
+  /api/admin/access/grants/{id}:
+    delete:
+      summary: Revoke an active access grant
+      security:
+        - sessionAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Grant revoked
+        '404':
+          description: Active grant not found
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: uds.sid
+  schemas:
+    CreateAccessGrant:
+      type: object
+      required: [subjectUserId, targetType, targetId, targetName, accessLevel]
+      properties:
+        subjectUserId:
+          type: string
+          format: uuid
+        targetType:
+          type: string
+          enum: [GITHUB, SHAREPOINT, ONEDRIVE, TOMMY_USER]
+        targetId:
+          type: string
+        targetName:
+          type: string
+        accessLevel:
+          type: string
+          enum: [READ, WRITE, ADMIN]
+        effect:
+          type: string
+          enum: [ALLOW, DENY]
+          default: ALLOW
+        expiresAt:
+          type: string
+          format: date-time

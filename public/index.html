@@ -30,6 +30,7 @@
         <button class="nav-btn active" data-view="dashboard"><span class="nav-icon">◫</span>Overview</button>
         <button class="nav-btn" data-view="appointments"><span class="nav-icon">▦</span>Appointments<span class="nav-count" id="appointment-count">0</span></button>
         <button class="nav-btn" data-view="invoices"><span class="nav-icon">▤</span>Invoices</button>
+        <button class="nav-btn" data-view="access"><span class="nav-icon">◎</span>Access grants</button>
       </nav>
       <div class="sidebar-spacer"></div>
       <div class="help-card"><strong>Need a hand?</strong><p>Questions about today's schedule or a service? Our team is happy to help.</p><button id="contact-btn">Contact the studio ↗</button></div>
@@ -58,6 +59,30 @@
         <section class="section-view" id="invoices-view">
           <div class="heading-row"><div><div class="eyebrow">Payments & billing</div><h1>Invoices</h1><p class="subtitle">A quick view of your customer payments.</p></div><button class="btn btn-primary" id="invoice-note-btn">＋ &nbsp;Create invoice</button></div>
           <section class="panel"><div class="toolbar"><input class="search" id="invoice-search" placeholder="⌕  Search invoice or customer…" aria-label="Search invoices"><select class="filter" id="invoice-filter" aria-label="Filter invoices"><option value="all">All invoices</option><option value="Paid">Paid</option><option value="Due">Due</option></select></div><div class="invoice-list" id="invoice-list"></div></section>
+        </section>
+        <section class="section-view" id="access-view">
+          <div class="heading-row"><div><div class="eyebrow">Administration</div><h1>Access grants</h1><p class="subtitle">Manage cross-account access for Tommy users and external targets.</p></div></div>
+          <section class="panel">
+            <div class="panel-head"><div><h2 class="panel-title">Create grant or explicit deny</h2><p class="panel-sub">Owner and Admin accounts can manage access.</p></div></div>
+            <form class="form" id="access-grant-form">
+              <div class="form-grid">
+                <div class="field"><label for="access-subject">Tommy user ID</label><input id="access-subject" required placeholder="User UUID"></div>
+                <div class="field"><label for="access-target-type">Target model</label><select id="access-target-type"><option>GITHUB</option><option>SHAREPOINT</option><option>ONEDRIVE</option><option>TOMMY_USER</option></select></div>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label for="access-target-id">Target ID</label><input id="access-target-id" required placeholder="Repository, site, drive, or user ID"></div>
+                <div class="field"><label for="access-target-name">Target name</label><input id="access-target-name" required placeholder="Display name"></div>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label for="access-level">Access level</label><select id="access-level"><option>READ</option><option>WRITE</option><option>ADMIN</option></select></div>
+                <div class="field"><label for="access-effect">Effect</label><select id="access-effect"><option>ALLOW</option><option>DENY</option></select></div>
+              </div>
+              <div class="field"><label for="access-expiry">Expires at (optional)</label><input id="access-expiry" type="datetime-local"></div>
+              <div class="form-actions"><button type="submit" class="btn btn-primary">Save grant</button></div>
+            </form>
+          </section>
+          <section class="panel" style="margin-top:17px"><div class="panel-head"><div><h2 class="panel-title">Active grants</h2><p class="panel-sub">Explicit denies take precedence over allows.</p></div></div><div class="invoice-list" id="access-grant-list"></div></section>
+        </section>
         </section>
       </div>
     </main>
@@ -104,7 +129,42 @@
     document.getElementById('booking-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget),[service,price]=f.get('service').split('|'),customer=f.get('customer').trim();appointments.unshift({id:'UDS-'+Math.floor(1047+Math.random()*8000),customer,initials:initials(customer),vehicle:f.get('vehicle').trim(),service,date:f.get('date'),time:f.get('time'),status:'Pending',price:Number(price)});persist();render();e.currentTarget.reset();closeBooking();showView('appointments');toast('Appointment added to your mockup schedule.')});
     document.getElementById('appointment-search').addEventListener('input',filterAppointments);document.getElementById('appointment-filter').addEventListener('change',filterAppointments);document.getElementById('invoice-search').addEventListener('input',renderInvoices);document.getElementById('invoice-filter').addEventListener('change',renderInvoices);
     document.getElementById('menu-toggle').onclick=()=>document.getElementById('sidebar').classList.toggle('open');document.getElementById('notification-btn').onclick=()=>toast('You’re all caught up!');document.getElementById('contact-btn').onclick=()=>toast('Contact us at hello@ultimatedetailing.example');document.getElementById('invoice-note-btn').onclick=()=>toast('Invoice creation is a preview feature.');
+    let mockAccessGrants=load('uds-mock-access-grants',[]);
+    function renderAccessGrants(grants=mockAccessGrants){
+      const list=document.getElementById('access-grant-list');
+      list.innerHTML=grants.length?grants.map(g=>`<div class="invoice-row"><div><div class="invoice-id">${escapeHTML(g.target_name||g.targetName||'Target')}</div><div class="invoice-muted">${escapeHTML(g.target_type||g.targetType||'TOMMY_USER')} · ${escapeHTML(g.subject_name||g.subjectName||g.subject_user_id||g.subjectUserId||'Tommy user')}</div></div><div>${escapeHTML(g.access_level||g.accessLevel||'READ')} <span class="status ${g.effect==='DENY'?'pending':''}">${escapeHTML(g.effect||'ALLOW')}</span></div><div>${g.expires_at||g.expiresAt?`Expires ${escapeHTML(g.expires_at||g.expiresAt)}`:'No expiration'}</div><div></div><button class="btn btn-light btn-sm" data-revoke-grant="${escapeHTML(g.id)}">Revoke</button></div>`).join(''):'<div class="empty-state">No active grants.</div>';
+      document.querySelectorAll('[data-revoke-grant]').forEach(button=>button.onclick=()=>revokeAccessGrant(button.dataset.revokeGrant));
+    }
+    async function loadAccessGrants(){
+      try{
+        const response=await fetch('/api/admin/access/grants');
+        if(response.ok){const data=await response.json();mockAccessGrants=data.grants||[];renderAccessGrants(mockAccessGrants);return}
+      }catch(_error){}
+      renderAccessGrants();
+    }
+    async function revokeAccessGrant(id){
+      try{
+        const response=await fetch('/api/admin/access/grants/'+encodeURIComponent(id),{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:'Revoked in access management UI'})});
+        if(response.ok){mockAccessGrants=mockAccessGrants.filter(g=>g.id!==id);localStorage.setItem('uds-mock-access-grants',JSON.stringify(mockAccessGrants));renderAccessGrants();toast('Access grant revoked.');return}
+      }catch(_error){}
+      mockAccessGrants=mockAccessGrants.filter(g=>g.id!==id);localStorage.setItem('uds-mock-access-grants',JSON.stringify(mockAccessGrants));renderAccessGrants();toast('Access grant revoked in the prototype.');
+    }
+    document.getElementById('access-grant-form').addEventListener('submit',async e=>{
+      e.preventDefault();
+      const expiry=document.getElementById('access-expiry').value;
+      const payload={subjectUserId:document.getElementById('access-subject').value.trim(),targetType:document.getElementById('access-target-type').value,targetId:document.getElementById('access-target-id').value.trim(),targetName:document.getElementById('access-target-name').value.trim(),accessLevel:document.getElementById('access-level').value,effect:document.getElementById('access-effect').value,expiresAt:expiry?new Date(expiry).toISOString():null};
+      try{
+        const response=await fetch('/api/admin/access/grants',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        if(response.ok){const grant=await response.json();mockAccessGrants.unshift(grant);localStorage.setItem('uds-mock-access-grants',JSON.stringify(mockAccessGrants));renderAccessGrants();e.currentTarget.reset();toast('Access grant saved.');return}
+        const error=await response.json();toast(error.error||'Unable to save access grant.');
+        return;
+      }catch(_error){
+        const grant={id:'mock-'+Date.now(),subject_user_id:payload.subjectUserId,target_type:payload.targetType,target_id:payload.targetId,target_name:payload.targetName,access_level:payload.accessLevel,effect:payload.effect,expires_at:payload.expiresAt};
+        mockAccessGrants.unshift(grant);localStorage.setItem('uds-mock-access-grants',JSON.stringify(mockAccessGrants));renderAccessGrants();e.currentTarget.reset();toast('Access grant saved in the prototype.');
+      }
+    });
     render();
+    loadAccessGrants();
   </script>
 </body>
 </html>

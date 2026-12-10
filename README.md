@@ -19,6 +19,9 @@ The API listens on port 3000. `GET /health` checks application/database availabi
 - `GET /api/invoices/:id` — retrieve an invoice and paid/balance totals, subject to ownership checks.
 - `POST /api/invoices/:id/checkout` — create a Stripe Checkout session for the remaining invoice balance.
 - `POST /api/webhooks/stripe` — verify and process Stripe's raw-body webhook, idempotently.
+ - `GET /api/admin/access/grants` — list active GitHub, SharePoint, OneDrive, and Tommy user grants (OWNER/ADMIN).
+ - `POST /api/admin/access/grants` — create an allow or explicit-deny grant with optional expiration (OWNER/ADMIN).
+ - `DELETE /api/admin/access/grants/:id` — revoke a grant and write an audit record (OWNER/ADMIN).
 
 Sessions use PostgreSQL-backed `express-session` storage. This starter deliberately does not implement a login/identity provider; your authentication integration must establish `req.session.user` with `id`, `role` (`CUSTOMER`, `TECHNICIAN`, or `ADMIN`), and, for customers, `customerId`. Until that is integrated, protected routes return 401.
 

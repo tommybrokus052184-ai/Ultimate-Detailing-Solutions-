@@ -10,6 +10,7 @@ const invoicesRouter = require('./routes/invoices');
 const stripeWebhooksRouter = require('./routes/webhooks');
 const adminRouter = require('./routes/admin');
 const workflowRouter = require('./routes/workflow');
+const accessGrantsRouter = require('./routes/access-grants');
 
 const app = express();
 const sessionSecret = process.env.SESSION_SECRET;
@@ -47,6 +48,7 @@ app.get('/health', async (req, res) => {
 app.use('/api/appointments', appointmentsRouter);
 app.use('/api/invoices', invoicesRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/admin', accessGrantsRouter);
 app.use('/api', workflowRouter);
 app.use((req, res) => res.status(404).json({ error: 'Not found.' }));
 app.use((error, req, res, next) => {
