@@ -1,6 +1,7 @@
 const express = require('express');
 const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
+const path = require('node:path');
 const db = require('./db');
 const appointmentsRouter = require('./routes/appointments');
 const invoicesRouter = require('./routes/invoices');
@@ -31,6 +32,7 @@ app.use(session({
 // Stripe signature verification requires the exact raw body before JSON parsing.
 app.use('/api/webhooks/stripe', stripeWebhooksRouter);
 app.use(express.json({ limit: '1mb' }));
+app.use('/prototype', express.static(path.join(__dirname, '../prototype')));
 app.get('/health', async (req, res) => {
   try {
     await db.query('SELECT 1');
